@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimalist Lucky Draw</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            
+            /* Custom Background */
+            background-image: url('https://images.unsplash.com/photo-1557672172-298e090bd0f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80'); 
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+        }
+
+        .container {
+            background-color: rgba(0, 0, 0, 0.6);
+            padding: 40px;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        #drawBox {
+            width: 250px;
+            height: 250px;
+            background-color: #f39c12;
+            color: white;
+            font-size: 32px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            border-radius: 20px;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            user-select: none;
+            transition: transform 0.1s, background-color 0.3s;
+            padding: 20px;
+            box-sizing: border-box;
+            white-space: pre-wrap;
+        }
+        #drawBox:active {
+            transform: scale(0.95);
+        }
+
+        .btn-next { 
+            padding: 12px 25px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background-color: #f1c40f; 
+            color: #333; 
+            margin-top: 25px; 
+            display: none; 
+            transition: transform 0.1s, background-color 0.2s;
+        }
+        .btn-next:hover { background-color: #f39c12; }
+        .btn-next:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="drawBox" onclick="draw()">Click to Draw</div>
+    <button class="btn-next" id="btnNext" onclick="nextDraw()">🎲 Next Draw</button>
+</div>
+
+<script>
+    const consolations = [
+        "So close!", 
+        "Almost!", 
+        "Thanks for playing!", 
+        "Just missed it",
+        "Better luck next time!"
+    ];
+
+    let prizePool = []; 
+    let currentDrawIndex = 0; 
+    let hasDrawn = false;
+    
+    // 【新增】用于在后台存放所有抽奖记录的账本
+    let adminDrawHistory = []; 
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function initPool() {
+        let normalPrizes = [];
+        for(let i=0; i<30; i++) normalPrizes.push({ name: "🎉\nRM 20", color: "#27ae60" });
+        for(let i=0; i<20; i++) normalPrizes.push({ name: "🎉\nRM 50", color: "#9b59b6" });
+        shuffleArray(normalPrizes);
+
+        let buckets = []; 
+
+        for (let i = 0; i < 50; i++) {
+            let bucket = [];
+            bucket.push(normalPrizes[i]); 
+            
+            for (let j = 0; j < 9; j++) {
+                let randomMsg = consolations[Math.floor(Math.random() * consolations.length)];
+                bucket.push({ name: `😢\n${randomMsg}`, color: "#7f8c8d" });
+            }
+            buckets.push(bucket);
+        }
+
+        let rm80Count = 5;
+        while (rm80Count > 0) {
+            let randomBucketIndex = Math.floor(Math.random() * 50);
+            let targetBucket = buckets[randomBucketIndex];
+            
+            for (let k = 0; k < targetBucket.length; k++) {
+                if (targetBucket[k].color === "#7f8c8d") { 
+                    targetBucket[k] = { name: "🎉\nRM 80", color: "#e74c3c" };
+                    rm80Count--;
+                    break; 
+                }
+            }
+        }
+
+        for (let i = 0; i < 50; i++) {
+            shuffleArray(buckets[i]); 
+            prizePool = prizePool.concat(buckets[i]); 
+        }
+
+        // 页面加载时，在后台偷偷打印一句提示
+        console.log("🤫 Admin Log: 500 blind boxes have been successfully generated and shuffled.");
+    }
+
+    initPool(); 
+
+    function draw() {
+        if (hasDrawn) return; 
+        
+        if (currentDrawIndex >= prizePool.length) {
+            alert("All 500 draws are completed! Thank you!");
+            return;
+        }
+
+        const currentPrize = prizePool[currentDrawIndex];
+        currentDrawIndex++; 
+
+        const box = document.getElementById('drawBox');
+        box.innerText = currentPrize.name;
+        box.style.backgroundColor = currentPrize.color;
+
+        hasDrawn = true;
+        document.getElementById('btnNext').style.display = 'block';
+
+        // ==========================================
+        // 【新增】后台记录逻辑
+        // 1. 去掉文字里多余的表情符号和换行，让记录更干净
+        const cleanPrizeName = currentPrize.name.replace("🎉\n", "").replace("😢\n", "");
+        
+        // 2. 将记录推入后台数组
+        adminDrawHistory.push({
+            drawNumber: currentDrawIndex,
+            prize: cleanPrizeName,
+            time: new Date().toLocaleTimeString()
+        });
+
+        // 3. 实时在浏览器的控制台 (Console) 打印出来
+        console.log(`[Admin Log] Draw #${currentDrawIndex} | Result: ${cleanPrizeName} | Time: ${new Date().toLocaleTimeString()}`);
+        
+        // 如果出了大奖 (RM 80)，可以在后台做个特殊高亮提示
+        if (cleanPrizeName === "RM 80") {
+            console.log(`%c🔔 BIG PRIZE ALERT! RM 80 was drawn at Draw #${currentDrawIndex}!`, "color: red; font-size: 16px; font-weight: bold;");
+        }
+        // ==========================================
+    }
+
+    function nextDraw() {
+        hasDrawn = false;
+        const box = document.getElementById('drawBox');
+        box.innerText = "Click to Draw";
+        box.style.backgroundColor = "#f39c12"; 
+        document.getElementById('btnNext').style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
